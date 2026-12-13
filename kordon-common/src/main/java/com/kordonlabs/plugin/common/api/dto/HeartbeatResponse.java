@@ -11,15 +11,24 @@ package com.kordonlabs.plugin.common.api.dto;
  * @param features             null on an older panel
  * @param plugin               the plugin release the panel offers and this server's Plugin page in the panel
  * @param notices              staff notices for when the plugin decides on its own; null on older panels
+ * @param language             the server's message language code; null on older panels
  */
 public record HeartbeatResponse(boolean ok, Server server, String mode, Boolean failOpen, Messages messages,
                                 Integer heartbeatIntervalSec, String settingsVersion, Features features,
-                                Plugin plugin, Notices notices) {
+                                Plugin plugin, Notices notices, String language) {
+
+    /** Without {@code language}, as sent by older panels. */
+    public HeartbeatResponse(boolean ok, Server server, String mode, Boolean failOpen, Messages messages,
+                             Integer heartbeatIntervalSec, String settingsVersion, Features features, Plugin plugin,
+                             Notices notices) {
+        this(ok, server, mode, failOpen, messages, heartbeatIntervalSec, settingsVersion, features, plugin, notices,
+                null);
+    }
 
     /** Without {@code notices}, as sent by older panels. */
     public HeartbeatResponse(boolean ok, Server server, String mode, Boolean failOpen, Messages messages,
                              Integer heartbeatIntervalSec, String settingsVersion, Features features, Plugin plugin) {
-        this(ok, server, mode, failOpen, messages, heartbeatIntervalSec, settingsVersion, features, plugin, null);
+        this(ok, server, mode, failOpen, messages, heartbeatIntervalSec, settingsVersion, features, plugin, null, null);
     }
 
     /**

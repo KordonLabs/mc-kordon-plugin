@@ -56,6 +56,9 @@ import java.util.function.Supplier;
  *
  * <p>{@code /kordon link <key>} checks the key against the Kordon API before saving it ({@link Linking}). Players are
  * warned that chat and command loggers can record it. The key is never logged in full, echoed or tab-completed.
+ *
+ * <p>Replies use the server's message language from the last heartbeat: Russian, Ukrainian or English. Console log
+ * lines stay in English.
  */
 public final class CommandService {
 
@@ -172,15 +175,15 @@ public final class CommandService {
 
     /** Only the lines the sender may use. */
     private void help(Sender sender) {
-        send(sender, messages.get(MessageKey.CMD_HELP_HEADER, "version", KordonInfo.version()));
-        send(sender, messages.get(MessageKey.CMD_HELP_STATUS));
-        if (sender.hasPermission(Permissions.RELOAD)) send(sender, messages.get(MessageKey.CMD_HELP_RELOAD));
-        if (sender.hasPermission(Permissions.LOOKUP)) send(sender, messages.get(MessageKey.CMD_HELP_LOOKUP));
-        if (sender.hasPermission(Permissions.WHITELIST)) send(sender, messages.get(MessageKey.CMD_HELP_WHITELIST));
-        if (sender.hasPermission(Permissions.BLACKLIST)) send(sender, messages.get(MessageKey.CMD_HELP_BLACKLIST));
+        send(sender, t().get(MessageKey.CMD_HELP_HEADER, "version", KordonInfo.version()));
+        send(sender, t().get(MessageKey.CMD_HELP_STATUS));
+        if (sender.hasPermission(Permissions.RELOAD)) send(sender, t().get(MessageKey.CMD_HELP_RELOAD));
+        if (sender.hasPermission(Permissions.LOOKUP)) send(sender, t().get(MessageKey.CMD_HELP_LOOKUP));
+        if (sender.hasPermission(Permissions.WHITELIST)) send(sender, t().get(MessageKey.CMD_HELP_WHITELIST));
+        if (sender.hasPermission(Permissions.BLACKLIST)) send(sender, t().get(MessageKey.CMD_HELP_BLACKLIST));
         if (sender.hasPermission(Permissions.LINK)) {
-            send(sender, messages.get(MessageKey.CMD_HELP_LINK));
-            send(sender, messages.get(MessageKey.CMD_HELP_UNLINK));
+            send(sender, t().get(MessageKey.CMD_HELP_LINK));
+            send(sender, t().get(MessageKey.CMD_HELP_UNLINK));
         }
     }
 
@@ -190,12 +193,12 @@ public final class CommandService {
         ServerSettings s = settings.get();
         Credentials c = credentials.get();
         ConnectionState link = state.get();
-        send(sender, messages.get(MessageKey.CMD_STATUS_HEADER, "version", KordonInfo.version(),
-                "platform", messages.getOr("platform." + platform.platformId(), platform.platformId()),
+        send(sender, t().get(MessageKey.CMD_STATUS_HEADER, "version", KordonInfo.version(),
+                "platform", t().getOr("platform." + platform.platformId(), platform.platformId()),
                 "serverVersion", platform.serverVersion(), "java", KordonInfo.javaVersion()));
 
         if (!c.configured() || link == ConnectionState.NOT_CONFIGURED) {
-            send(sender, messages.get(MessageKey.CMD_STATUS_NOT_CONFIGURED, "panelUrl", ApiBase.pagesUrl(c.apiUrl())));
+            send(sender, t().get(MessageKey.CMD_STATUS_NOT_CONFIGURED, "panelUrl", ApiBase.pagesUrl(c.apiUrl())));
         } else {
             long lastOk = state.lastOkAtMillis();
             long age = clock.millis() - lastOk;
@@ -203,49 +206,49 @@ public final class CommandService {
             // The state stays OK through network errors, 5xx and 429, so judge by age: two missed answers mean lost.
             boolean recent = age <= 2L * s.heartbeatIntervalSec() * 1000 + HEARTBEAT_SLACK.toMillis();
             if (lastOk == 0) {
-                send(sender, messages.get(MessageKey.CMD_STATUS_PANEL_NEVER, "apiUrl", c.apiUrl()));
+                send(sender, t().get(MessageKey.CMD_STATUS_PANEL_NEVER, "apiUrl", c.apiUrl()));
             } else if ((link == ConnectionState.OK || link == ConnectionState.LEGACY_PANEL) && recent) {
-                send(sender, messages.get(MessageKey.CMD_STATUS_PANEL_OK, "apiUrl", c.apiUrl(), "ago", ago));
+                send(sender, t().get(MessageKey.CMD_STATUS_PANEL_OK, "apiUrl", c.apiUrl(), "ago", ago));
             } else {
-                send(sender, messages.get(MessageKey.CMD_STATUS_PANEL_LOST, "apiUrl", c.apiUrl(), "ago", ago));
+                send(sender, t().get(MessageKey.CMD_STATUS_PANEL_LOST, "apiUrl", c.apiUrl(), "ago", ago));
             }
         }
 
         if (s.serverName() == null && s.serverId() == null) {
-            send(sender, messages.get(MessageKey.CMD_STATUS_SERVER_UNKNOWN));
+            send(sender, t().get(MessageKey.CMD_STATUS_SERVER_UNKNOWN));
         } else {
-            send(sender, messages.get(MessageKey.CMD_STATUS_SERVER,
+            send(sender, t().get(MessageKey.CMD_STATUS_SERVER,
                     "server", s.serverName() != null ? s.serverName() : s.serverId(),
-                    "mode", messages.get(MessageKey.mode(s.mode())),
-                    "failOpen", messages.get(MessageKey.failOpen(s.failOpen()))));
+                    "mode", t().get(MessageKey.mode(s.mode())),
+                    "failOpen", t().get(MessageKey.failOpen(s.failOpen()))));
         }
 
         if (c.token() != null) {
             KeySource source = c.source() == null ? KeySource.NONE : c.source();
-            String where = source.label() == null ? "" : messages.get(source.label());
-            send(sender, messages.get(MessageKey.CMD_STATUS_TOKEN, "tokenPrefix", c.tokenPrefix(), "source", where));
+            String where = source.label() == null ? "" : t().get(source.label());
+            send(sender, t().get(MessageKey.CMD_STATUS_TOKEN, "tokenPrefix", c.tokenPrefix(), "source", where));
         }
 
-        send(sender, messages.get(MessageKey.CMD_STATUS_ONLINE,
+        send(sender, t().get(MessageKey.CMD_STATUS_ONLINE,
                 "online", platform.onlineCount(),
                 "queue", sessions.queued(),
-                "sessions", messages.get(s.sync() != null
+                "sessions", t().get(s.sync() != null
                         ? MessageKey.CMD_STATUS_SESSIONS_ON : MessageKey.CMD_STATUS_SESSIONS_OFF),
-                "commands", messages.get(Boolean.TRUE.equals(s.lists())
+                "commands", t().get(Boolean.TRUE.equals(s.lists())
                         ? MessageKey.CMD_STATUS_COMMANDS_ON : MessageKey.CMD_STATUS_COMMANDS_OFF)));
 
         if (s.latestVersion() != null && SemVer.isOlder(KordonInfo.version(), s.latestVersion())) {
-            send(sender, messages.get(MessageKey.CMD_STATUS_UPDATE, "latest", s.latestVersion()));
+            send(sender, t().get(MessageKey.CMD_STATUS_UPDATE, "latest", s.latestVersion()));
         }
     }
 
     /** A short localized age such as "12 s" or "5 min". */
     String ago(long millis) {
         long sec = Math.max(0, millis) / 1000;
-        if (sec < 60) return messages.get(MessageKey.TIME_SEC, "n", sec);
-        if (sec < 3600) return messages.get(MessageKey.TIME_MIN, "n", sec / 60);
-        if (sec < 86_400) return messages.get(MessageKey.TIME_HOUR, "n", sec / 3600);
-        return messages.get(MessageKey.TIME_DAY, "n", sec / 86_400);
+        if (sec < 60) return t().get(MessageKey.TIME_SEC, "n", sec);
+        if (sec < 3600) return t().get(MessageKey.TIME_MIN, "n", sec / 60);
+        if (sec < 86_400) return t().get(MessageKey.TIME_HOUR, "n", sec / 3600);
+        return t().get(MessageKey.TIME_DAY, "n", sec / 86_400);
     }
 
     // ── reload ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -335,8 +338,8 @@ public final class CommandService {
             case RATE_LIMITED -> say(sender, MessageKey.CMD_LINK_KEY_RATE, "sec", Math.max(1, r.retryAfterSec()));
             case UNREACHABLE -> say(sender, MessageKey.CMD_LINK_KEY_UNREACHABLE,
                     "apiUrl", r.apiUrl() != null ? r.apiUrl() : credentials.get().apiUrl(),
-                    "cause", messages.getOr("cause." + (r.cause() == null ? "network" : r.cause()),
-                            messages.get(MessageKey.CAUSE_NETWORK)));
+                    "cause", t().getOr("cause." + (r.cause() == null ? "network" : r.cause()),
+                            t().get(MessageKey.CAUSE_NETWORK)));
             case SAVE_FAILED -> say(sender, MessageKey.CMD_LINK_KEY_SAVE_FAILED,
                     "error", Messages.literal(r.error() == null ? "?" : r.error()));
             case NO_API -> say(sender, MessageKey.CMD_LINK_KEY_NO_API);
@@ -410,8 +413,8 @@ public final class CommandService {
             for (String line : body.lines()) sendPanelLine(sender, line);
             String url = body.url();
             if (url != null && !url.isBlank()) {
-                if (sender.console()) send(sender, messages.get(MessageKey.CMD_LINK_CONSOLE, "url", url));
-                else sender.sendLink(messages.chat(MessageKey.CMD_LINK), url, messages.chat(MessageKey.CMD_LINK_HOVER));
+                if (sender.console()) send(sender, t().get(MessageKey.CMD_LINK_CONSOLE, "url", url));
+                else sender.sendLink(t().chat(MessageKey.CMD_LINK), url, t().chat(MessageKey.CMD_LINK_HOVER));
             }
         });
     }
@@ -452,7 +455,7 @@ public final class CommandService {
                     && ListsResponse.NOT_FOUND.equals(body.result()) && r.retried();
             if (retriedRemove) {
                 // The first attempt probably removed it before the connection broke.
-                send(sender, messages.get(MessageKey.CMD_LIST_ALREADY_REMOVED, "value",
+                send(sender, t().get(MessageKey.CMD_LIST_ALREADY_REMOVED, "value",
                         Messages.literal(request.value())));
             } else {
                 for (String line : body.lines()) sendPanelLine(sender, line);
@@ -513,7 +516,7 @@ public final class CommandService {
             case INVALID_VALUE -> {
                 String message = result.errorMessage();
                 if (message == null || message.isBlank()) say(sender, MessageKey.CMD_ERR_REJECTED);
-                else send(sender, messages.get(MessageKey.CMD_PREFIX) + "&c" + Legacy.plain(message));
+                else send(sender, t().get(MessageKey.CMD_PREFIX) + "&c" + Legacy.plain(message));
             }
             case RATE_LIMITED -> say(sender, MessageKey.CMD_ERR_RATE, "sec", Math.max(1, result.retryAfterSec()));
             default -> say(sender, errorKey(result.outcome()));
@@ -550,7 +553,7 @@ public final class CommandService {
 
         private void pending() {
             synchronized (this) {
-                if (!answered) sender.send(messages.chat(MessageKey.CMD_PENDING));
+                if (!answered) sender.send(t().chat(MessageKey.CMD_PENDING));
             }
         }
 
@@ -569,6 +572,11 @@ public final class CommandService {
     }
 
     // ── output ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** Reply texts in the server's message language; English until the panel sent one. */
+    private Messages t() {
+        return messages.forLanguage(settings.get().language());
+    }
 
     private static Actor actor(Sender sender) {
         return sender.console() ? Actor.console() : Actor.player(sender.name(), sender.uuid());
@@ -589,7 +597,7 @@ public final class CommandService {
 
     /** A local reply with the command prefix. */
     private void say(Sender sender, MessageKey key, Object... args) {
-        send(sender, messages.get(MessageKey.CMD_PREFIX) + messages.get(key, args));
+        send(sender, t().get(MessageKey.CMD_PREFIX) + t().get(key, args));
     }
 
     /**

@@ -22,12 +22,12 @@ import java.util.Set;
  */
 public final class ReasonLabels {
 
-    private static final Set<String> TYPES = Set.of("vpn", "proxy", "resproxy", "tor", "hosting");
+    private static final Set<String> TYPES = Set.of("vpn", "proxy", "resproxy", "malicious", "tor", "hosting", "bot");
     private static final Set<String> BASE_CATEGORIES = Set.of("bot", "fraud", "cheat", "abuse");
     /** Codes with a {@code reason.<code>} label of their own. */
-    private static final Set<String> KNOWN = Set.of("vpn", "proxy", "resproxy", "tor", "hosting", "suspicious", "country",
-            "blacklist", "whitelist", "check_failed", "private_ip", "mobile", "nick", "version", "attack",
-            "repeat_bot", "maintenance", "plan_limit");
+    private static final Set<String> KNOWN = Set.of("vpn", "proxy", "resproxy", "malicious", "tor", "hosting", "bot",
+            "suspicious", "country", "blacklist", "whitelist", "check_failed", "private_ip", "mobile", "nick",
+            "version", "attack", "repeat_bot", "maintenance", "plan_limit");
     /** {@code attack:<signal>} values with a qualifier of their own. */
     private static final Set<String> ATTACK_SIGNALS = Set.of("brandsame", "brandmissing", "gibberish", "digits",
             "prefixcounter", "nearduplicate", "sameshape", "protocol");
@@ -57,6 +57,8 @@ public final class ReasonLabels {
     private static final String NICK = "nick";
     private static final String NICK_KORDON = "nick:kordon";
     private static final String MOBILE = "mobile";
+    /** {@code ban_evasion:<nick>}; the nick is never printed. */
+    private static final String BAN_EVASION = "ban_evasion";
 
     private ReasonLabels() {
     }
@@ -86,8 +88,9 @@ public final class ReasonLabels {
         for (String code : codes) {
             if (code.startsWith(BASE + ":")) {
                 String category = code.substring(BASE.length() + 1);
-                if (TYPES.contains(category)) labels.add(reason(m, category));
-                else if (BASE_CATEGORIES.contains(category)) labels.add(m.get("reason.kordon_base." + category));
+                // "bot" is both a base category and an address type; the base category label wins.
+                if (BASE_CATEGORIES.contains(category)) labels.add(m.get("reason.kordon_base." + category));
+                else if (TYPES.contains(category)) labels.add(reason(m, category));
                 else labels.add(m.get(MessageKey.REASON_KORDON_BASE));
             } else if (code.equals(BASE)) {
                 if (!hasBaseCategory) labels.add(m.get(MessageKey.REASON_KORDON_BASE));
@@ -102,6 +105,8 @@ public final class ReasonLabels {
                 labels.add(m.get(hasNickKordon ? MessageKey.REASON_NICK_KORDON : MessageKey.REASON_NICK));
             } else if (is(code, MOBILE)) {
                 labels.add(m.get(MessageKey.REASON_MOBILE));
+            } else if (is(code, BAN_EVASION)) {
+                labels.add(m.get(MessageKey.REASON_BAN_EVASION));
             } else if (KNOWN.contains(code)) {
                 labels.add(reason(m, code));
             } else {

@@ -27,12 +27,22 @@ import java.util.function.UnaryOperator;
  * <p>The console is in English: {@link #console} renders from {@code kordon/messages_en.properties}, and
  * {@link #english} gives that view for labels put into a console line. A key the English file lacks falls back to
  * the Russian text.
+ *
+ * <p>The /kordon replies and the plugin's own staff chat lines follow the server's message language:
+ * {@link #forLanguage} gives the Russian, Ukrainian or English texts, and any other language or none is English.
  */
 public final class Messages {
 
     public static final String RESOURCE = "kordon/messages_ru.properties";
     /** The console texts (log lines and the labels inside them). */
     public static final String RESOURCE_EN = "kordon/messages_en.properties";
+    /** The Ukrainian reply texts. */
+    public static final String RESOURCE_UK = "kordon/messages_uk.properties";
+
+    /** Reply languages. */
+    public static final String RU = "ru";
+    public static final String EN = "en";
+    public static final String UK = "uk";
 
     /** A placeholder value shown as it is (see the class doc). */
     public record Literal(String text) {
@@ -49,17 +59,42 @@ public final class Messages {
     }
 
     private final Map<String, String> texts;
-    /** The English view for the console; itself when there is no English file, as in tests. */
+    /** The Russian texts a language view belongs to; null for the Russian texts themselves. */
+    private final Messages root;
+    /** The English view for the console; itself when there is no English file. Null in a view. */
     private final Messages english;
+    /** The Ukrainian view; itself when there is no Ukrainian file. Null in a view. */
+    private final Messages ukrainian;
 
-    private Messages(Map<String, String> texts, Map<String, String> englishTexts) {
+    private Messages(Map<String, String> texts, Map<String, String> englishTexts, Map<String, String> ukrainianTexts) {
         this.texts = texts;
-        this.english = englishTexts == null ? this : new Messages(englishTexts, null);
+        this.root = null;
+        this.english = englishTexts == null ? this : new Messages(englishTexts, this);
+        this.ukrainian = ukrainianTexts == null ? this : new Messages(ukrainianTexts, this);
+    }
+
+    /** A view of {@code root} in another language. */
+    private Messages(Map<String, String> texts, Messages root) {
+        this.texts = texts;
+        this.root = root;
+        this.english = null;
+        this.ukrainian = null;
     }
 
     /** The bundled texts. Never throws: an unreadable resource gives an empty set (every key prints as itself). */
     public static Messages load() {
-        return of(read(RESOURCE), read(RESOURCE_EN));
+        return of(read(RESOURCE), read(RESOURCE_EN), read(RESOURCE_UK));
+    }
+
+    /** The reply language for the panel's message language: {@code ru} and {@code uk} as is, otherwise {@code en}. */
+    public static String replyLanguage(String panelLanguage) {
+        if (panelLanguage == null || panelLanguage.isBlank()) return EN;
+        String code = panelLanguage.strip().toLowerCase(java.util.Locale.ROOT);
+        return switch (code) {
+            case RU -> RU;
+            case UK -> UK;
+            default -> EN;
+        };
     }
 
     private static Properties read(String resource) {
@@ -78,15 +113,29 @@ public final class Messages {
 
     /** Texts from the given properties, with the console in the same language. */
     public static Messages of(Properties properties) {
-        return new Messages(toMap(properties), null);
+        return new Messages(toMap(properties), null, null);
     }
 
     /** Russian texts, with English console texts layered over them (a key English lacks keeps its Russian text). */
     public static Messages of(Properties russian, Properties english) {
+        return of(russian, english, null);
+    }
+
+    /**
+     * Russian texts, English texts layered over them, and Ukrainian texts layered over the English ones (a key
+     * Ukrainian lacks keeps its English text). Without Ukrainian texts the Ukrainian replies are Russian.
+     */
+    public static Messages of(Properties russian, Properties english, Properties ukrainian) {
         Map<String, String> ru = toMap(russian);
         Map<String, String> en = new TreeMap<>(ru);
         en.putAll(toMap(english));
-        return new Messages(ru, Collections.unmodifiableMap(en));
+        Map<String, String> uk = null;
+        if (ukrainian != null) {
+            uk = new TreeMap<>(en);
+            uk.putAll(toMap(ukrainian));
+            uk = Collections.unmodifiableMap(uk);
+        }
+        return new Messages(ru, Collections.unmodifiableMap(en), uk);
     }
 
     private static Map<String, String> toMap(Properties properties) {
@@ -97,7 +146,20 @@ public final class Messages {
 
     /** The console's texts: use it for every label put into a {@link #console} line. */
     public Messages english() {
-        return english;
+        return root == null ? english : root.english;
+    }
+
+    /**
+     * The reply texts for the panel's message language ({@link #replyLanguage}). Never null; {@link #console} of the
+     * result stays English.
+     */
+    public Messages forLanguage(String panelLanguage) {
+        Messages ru = root == null ? this : root;
+        return switch (replyLanguage(panelLanguage)) {
+            case UK -> ru.ukrainian;
+            case EN -> ru.english;
+            default -> ru;
+        };
     }
 
     /** The raw text, {@code &} codes kept, with placeholders filled. */
@@ -130,7 +192,7 @@ public final class Messages {
      * values are inserted as {@link Legacy#plain} text, so a nick {@code a&bc} is logged as {@code a&bc}.
      */
     public String console(MessageKey key, Object... namedArgs) {
-        return english.render(key.key(), namedArgs, Legacy::strip);
+        return english().render(key.key(), namedArgs, Legacy::strip);
     }
 
     public boolean has(String key) {

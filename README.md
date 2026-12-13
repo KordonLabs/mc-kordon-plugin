@@ -105,6 +105,8 @@ Every command requires `kordon.command` plus the permission listed below. The co
 - `--ip` targets the current IP of an online player, `--name` forces a nickname.
 - Enter the key in the proxy console, not in-game, so it does not end up in chat or command logs.
 - In-game commands can be turned off in the panel.
+- Replies follow the server's message language set in the Kordon panel: Russian, Ukrainian or English, and English for
+  any other language.
 
 ## Permissions
 

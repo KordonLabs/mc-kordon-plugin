@@ -88,7 +88,7 @@ public final class KordonBungeePlugin extends Plugin {
         plugins.registerListener(this, new LoginListener(this, c, platform, new SkinReader(log), floodgate));
         plugins.registerListener(this, new PlayerListener(c, platform, brandCache, log));
         if (Reflect.CLIENT_BRAND == null) plugins.registerListener(this, new BrandListener(c, brandCache, log));
-        plugins.registerCommand(this, new BungeeKordonCommand(c::commands, c.messages(), log));
+        plugins.registerCommand(this, new BungeeKordonCommand(c::commands, c.messages(), c::replyLanguage, log));
     }
 
     private void unregisterAll() {

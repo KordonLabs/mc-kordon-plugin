@@ -19,11 +19,12 @@ package com.kordonlabs.plugin.common.state;
  * @param latestVersion        the panel's current plugin version; null when none
  * @param pluginPage           the panel's Plugin page for this server; null until the panel sent it
  * @param fetchedAtMillis      wall-clock time of that heartbeat; 0 for {@link #DEFAULTS}
+ * @param language             the server's message language code; null until the panel sent one
  */
 public record ServerSettings(String serverId, String serverName, String mode, boolean failOpen, Messages messages,
                              String settingsVersion, int heartbeatIntervalSec, boolean legacyPanel, SyncPacing sync,
                              Boolean lists, Boolean lookup, String latestVersion, String pluginPage,
-                             long fetchedAtMillis) {
+                             long fetchedAtMillis, String language) {
 
     /** Kick text of a fail-closed login when no panel text is known; matches the panel's default. */
     public static final String BUILTIN_CHECK_FAILED = "Не удалось проверить ваше подключение. Попробуйте зайти через минуту.";
@@ -33,12 +34,21 @@ public record ServerSettings(String serverId, String serverName, String mode, bo
     public static final ServerSettings DEFAULTS = new ServerSettings(null, null, "protect", true,
             new Messages("Вход через VPN или прокси на этот сервер запрещён. Отключите VPN и зайдите снова.",
                     "Вы заблокированы на этом сервере.", "Вход на сервер из вашей страны закрыт.", BUILTIN_CHECK_FAILED),
-            null, DEFAULT_HEARTBEAT_INTERVAL_SEC, false, null, null, null, null, null, 0L);
+            null, DEFAULT_HEARTBEAT_INTERVAL_SEC, false, null, null, null, null, null, 0L, null);
 
     public ServerSettings {
         if (mode == null) mode = "protect";
         if (messages == null) messages = new Messages(null, null, null, null);
         heartbeatIntervalSec = clamp(heartbeatIntervalSec, 15, 300);
+    }
+
+    /** Without a message language. */
+    public ServerSettings(String serverId, String serverName, String mode, boolean failOpen, Messages messages,
+                          String settingsVersion, int heartbeatIntervalSec, boolean legacyPanel, SyncPacing sync,
+                          Boolean lists, Boolean lookup, String latestVersion, String pluginPage,
+                          long fetchedAtMillis) {
+        this(serverId, serverName, mode, failOpen, messages, settingsVersion, heartbeatIntervalSec, legacyPanel, sync,
+                lists, lookup, latestVersion, pluginPage, fetchedAtMillis, null);
     }
 
     /**

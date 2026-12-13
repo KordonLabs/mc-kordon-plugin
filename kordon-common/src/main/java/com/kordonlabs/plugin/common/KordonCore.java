@@ -291,6 +291,12 @@ public final class KordonCore implements Linking {
         return messages;
     }
 
+    /** The server's message language from the last heartbeat; null before the first answer or without one. */
+    public String replyLanguage() {
+        SettingsHolder s = settings;
+        return s == null ? null : s.get().language();
+    }
+
     /** Null only before start. */
     public ThrottledLog log() {
         return log;
@@ -393,7 +399,8 @@ public final class KordonCore implements Linking {
         // Login path: isolated threads; each held login is completed exactly once.
         LoginGate gate = new LoginGate(kordonApi, settingsHolder, stateHolder, console, clock, texts);
         loginGate = gate;
-        LoginReporter reporter = new LoginReporter(platform, texts, console, eventsExecutor, clock, connectionWatch);
+        LoginReporter reporter = new LoginReporter(platform, texts, console, eventsExecutor, clock, connectionWatch,
+                () -> settingsHolder.get().language());
         loginHold = new LoginHold(gate, reporter, loginTimer, loginExecutor, console);
 
         SessionTracker tracker = new SessionTracker(platform, new EventQueue(EventQueue.CAPACITY), clock, worker,

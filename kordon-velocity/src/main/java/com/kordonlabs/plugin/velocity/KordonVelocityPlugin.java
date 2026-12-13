@@ -94,7 +94,8 @@ public final class KordonVelocityPlugin {
             proxy.getEventManager().register(this, pl);
             players = pl;
             CommandMeta meta = proxy.getCommandManager().metaBuilder("kordon").plugin(this).build();
-            proxy.getCommandManager().register(meta, new VelocityKordonCommand(c::commands, c.messages(), c.log()));
+            proxy.getCommandManager().register(meta,
+                    new VelocityKordonCommand(c::commands, c.messages(), c::replyLanguage, c.log()));
             command = meta;
             // A no-op in practice: Velocity binds after the init, so nobody is online yet.
             c.listenersReady();

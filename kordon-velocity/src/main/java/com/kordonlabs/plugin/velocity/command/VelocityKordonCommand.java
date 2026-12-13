@@ -18,13 +18,35 @@ public final class VelocityKordonCommand implements SimpleCommand {
 
     private final Supplier<CommandService> commands;
     private final Messages messages;
+    /** The server's message language; null means English. */
+    private final Supplier<String> language;
     private final ThrottledLog log;
 
-    /** {@code commands} supplies the running core's service, or null once the core has stopped. */
+    /** Replies in English. */
     public VelocityKordonCommand(Supplier<CommandService> commands, Messages messages, ThrottledLog log) {
+        this(commands, messages, null, log);
+    }
+
+    /**
+     * {@code commands} supplies the running core's service, or null once the core has stopped; {@code language}
+     * supplies the server's message language.
+     */
+    public VelocityKordonCommand(Supplier<CommandService> commands, Messages messages, Supplier<String> language,
+                                 ThrottledLog log) {
         this.commands = commands;
         this.messages = messages;
+        this.language = language == null ? () -> null : language;
         this.log = log;
+    }
+
+    private Messages replies() {
+        String lang;
+        try {
+            lang = language.get();
+        } catch (RuntimeException e) {
+            lang = null;
+        }
+        return messages.forLanguage(lang);
     }
 
     @Override
@@ -32,19 +54,19 @@ public final class VelocityKordonCommand implements SimpleCommand {
         VelocitySender sender = new VelocitySender(invocation.source());
         try {
             if (!sender.hasPermission(Permissions.COMMAND)) {
-                sender.send(messages.chat(MessageKey.CMD_NO_PERMISSION, "perm", Permissions.COMMAND));
+                sender.send(replies().chat(MessageKey.CMD_NO_PERMISSION, "perm", Permissions.COMMAND));
                 return;
             }
             CommandService service = commands.get();
             if (service == null) { // the core is stopping, but the sender still gets a reply
-                sender.send(messages.chat(MessageKey.CMD_ERR_NETWORK));
+                sender.send(replies().chat(MessageKey.CMD_ERR_NETWORK));
                 return;
             }
             service.execute(sender, invocation.arguments());
         } catch (Throwable t) {
             log.warn("command.kordon", "Kordon: /kordon failed: " + t);
             try {
-                sender.send(messages.chat(MessageKey.CMD_ERR_NETWORK));
+                sender.send(replies().chat(MessageKey.CMD_ERR_NETWORK));
             } catch (Throwable ignored) {
                 // the source is gone
             }

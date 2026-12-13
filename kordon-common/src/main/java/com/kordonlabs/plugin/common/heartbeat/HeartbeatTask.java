@@ -430,6 +430,7 @@ public final class HeartbeatTask {
                 legacy ? null : f.lookup(),
                 plugin == null ? null : plugin.latestVersion(),
                 plugin == null ? null : plugin.page(),
-                clock.millis());
+                clock.millis(),
+                body.language());
     }
 }

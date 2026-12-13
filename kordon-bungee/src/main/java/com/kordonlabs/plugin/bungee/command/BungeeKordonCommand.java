@@ -22,19 +22,49 @@ public final class BungeeKordonCommand extends Command implements TabExecutor {
 
     private final Supplier<CommandService> commands;
     private final Messages messages;
+    /** The server's message language; null means English. */
+    private final Supplier<String> language;
     private final ThrottledLog log;
 
-    /** {@code commands} supplies the running core's service, or null once the core has stopped. */
+    /** Replies in English. */
     public BungeeKordonCommand(Supplier<CommandService> commands, Messages messages, ThrottledLog log) {
+        this(commands, messages, null, log);
+    }
+
+    /**
+     * {@code commands} supplies the running core's service, or null once the core has stopped; {@code language}
+     * supplies the server's message language.
+     */
+    public BungeeKordonCommand(Supplier<CommandService> commands, Messages messages, Supplier<String> language,
+                                ThrottledLog log) {
         super("kordon", Permissions.COMMAND);
         this.commands = commands;
         this.messages = messages;
+        this.language = language == null ? () -> null : language;
         this.log = log;
         try {
-            setPermissionMessage(messages.chat(MessageKey.CMD_NO_PERMISSION, "perm", Permissions.COMMAND));
+            setPermissionMessage(replies().chat(MessageKey.CMD_NO_PERMISSION, "perm", Permissions.COMMAND));
         } catch (LinkageError olderFork) {
             // Some old forks lack the setter; the proxy's own no_permission text is shown instead.
         }
+    }
+
+    /**
+     * The no-permission text in the server's message language, read by the proxy on each refused command. No
+     * {@code @Override}: some old forks lack the getter and show the text set above.
+     */
+    public String getPermissionMessage() {
+        return replies().chat(MessageKey.CMD_NO_PERMISSION, "perm", Permissions.COMMAND);
+    }
+
+    private Messages replies() {
+        String lang;
+        try {
+            lang = language.get();
+        } catch (RuntimeException e) {
+            lang = null;
+        }
+        return messages.forLanguage(lang);
     }
 
     @Override
@@ -43,14 +73,14 @@ public final class BungeeKordonCommand extends Command implements TabExecutor {
         try {
             CommandService service = commands.get();
             if (service == null) { // the core is stopping, but the sender still gets a reply
-                wrapped.send(messages.chat(MessageKey.CMD_ERR_NETWORK));
+                wrapped.send(replies().chat(MessageKey.CMD_ERR_NETWORK));
                 return;
             }
             service.execute(wrapped, args);
         } catch (Throwable t) {
             log.warn("command.kordon", "Kordon: /kordon failed: " + t);
             try {
-                wrapped.send(messages.chat(MessageKey.CMD_ERR_NETWORK));
+                wrapped.send(replies().chat(MessageKey.CMD_ERR_NETWORK));
             } catch (Throwable ignored) {
                 // the sender is gone
             }

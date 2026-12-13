@@ -21,6 +21,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
  * Console lines and staff alerts about applied login verdicts.
@@ -33,7 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>Staff notifications use the panel's line ({@link LoginVerdict#notice}, or the variant in a staff member's client
  * language from {@link LoginVerdict#notices}); no line means the admin turned them off. Blocked joins are limited to
  * a burst per window, followed by one summary per minute while blocks keep coming; allowed joins beyond the burst are
- * dropped. Chat is sent on the events executor.
+ * dropped. Chat is sent on the events executor. The plugin's own staff lines follow the server's message language.
  *
  * <p>{@link #report} runs on a login thread or the login timer and returns at once: no I/O besides
  * {@link ThrottledLog} and no third-party code.
@@ -56,6 +57,8 @@ public final class LoginReporter {
     private final Scheduler later;
     /** May be null. */
     private final ConnectionWatch watch;
+    /** The server's message language; null means English. */
+    private final Supplier<String> language;
 
     // Staff alert rate limit (guarded by this).
     private final ArrayDeque<Long> sent = new ArrayDeque<>();
@@ -70,7 +73,13 @@ public final class LoginReporter {
     /** {@code watch} is told about every printed loss line ({@link #LOSS_CAUSES}); may be null. */
     public LoginReporter(Platform platform, Messages messages, ThrottledLog log, Executor events, Clock clock,
                          ConnectionWatch watch) {
-        this(platform, messages, log, events, clock, delayedOn(events), watch);
+        this(platform, messages, log, events, clock, watch, null);
+    }
+
+    /** {@code language} supplies the server's message language for the plugin's own staff lines. */
+    public LoginReporter(Platform platform, Messages messages, ThrottledLog log, Executor events, Clock clock,
+                         ConnectionWatch watch, Supplier<String> language) {
+        this(platform, messages, log, events, clock, delayedOn(events), watch, language);
     }
 
     LoginReporter(Platform platform, Messages messages, ThrottledLog log, Executor events, Clock clock,
@@ -80,6 +89,12 @@ public final class LoginReporter {
 
     LoginReporter(Platform platform, Messages messages, ThrottledLog log, Executor events, Clock clock,
                   Scheduler later, ConnectionWatch watch) {
+        this(platform, messages, log, events, clock, later, watch, null);
+    }
+
+    LoginReporter(Platform platform, Messages messages, ThrottledLog log, Executor events, Clock clock,
+                  Scheduler later, ConnectionWatch watch, Supplier<String> language) {
+        this.language = language == null ? () -> null : language;
         this.watch = watch;
         this.platform = platform;
         this.messages = messages;
@@ -145,8 +160,9 @@ public final class LoginReporter {
         if (!verdict.allow()) {
             String panelLine = verdict.notice();
             if (panelLine == null) {
-                notifyBlocked(LocalizedLine.of(messages.chat(MessageKey.NOTIFY_BLOCKED, "name", literal(attempt.name()),
-                        "reasons", messages.get(MessageKey.REASON_CHECK_FAILED))));
+                Messages chat = chatTexts();
+                notifyBlocked(LocalizedLine.of(chat.chat(MessageKey.NOTIFY_BLOCKED, "name", literal(attempt.name()),
+                        "reasons", chat.get(MessageKey.REASON_CHECK_FAILED))));
             } else if (!panelLine.isEmpty()) {
                 notifyBlocked(LocalizedLine.of(Legacy.translate(panelLine)));
             }
@@ -156,6 +172,17 @@ public final class LoginReporter {
     /** The panel's staff line and its other languages with {@code §} codes; {@code notice} must not be null. */
     private static LocalizedLine staffLine(LoginVerdict v) {
         return new LocalizedLine(v.notice(), v.notices()).map(Legacy::translate);
+    }
+
+    /** The plugin's own staff chat texts in the server's message language; English until the panel sent one. */
+    private Messages chatTexts() {
+        String lang;
+        try {
+            lang = language.get();
+        } catch (RuntimeException e) {
+            lang = null;
+        }
+        return messages.forLanguage(lang);
     }
 
     /** The reasons in English for the console, such as "VPN, hosting". */
@@ -213,7 +240,7 @@ public final class LoginReporter {
                 return;
             }
         }
-        String line = messages.chat(MessageKey.NOTIFY_SUMMARY, "n", n);
+        String line = chatTexts().chat(MessageKey.NOTIFY_SUMMARY, "n", n);
         events.execute(() -> platform.notifyStaff(Permissions.NOTIFY, line));
         later.schedule(this::summary, SUMMARY_EVERY.toMillis(), TimeUnit.MILLISECONDS);
     }
